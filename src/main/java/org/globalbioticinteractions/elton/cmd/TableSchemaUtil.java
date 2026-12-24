@@ -19,25 +19,41 @@ public class TableSchemaUtil {
     }
 
     static List<String> inferColumnNames(List<String> firstTwoLines, Character delimiter) throws IOException {
-        return inferColumnNames(
-                IOUtils.toInputStream(StringUtils.join(firstTwoLines, "\n"), StandardCharsets.UTF_8),
-                delimiter
-        );
+        return inferColumnNames(firstTwoLines, delimiter, false);
+    }
+
+    static List<String> inferColumnNames(List<String> firstTwoLines, Character delimiter,
+                                         boolean matchDataRow) throws IOException {
+        try (InputStream inputStream = IOUtils.toInputStream(
+                StringUtils.join(firstTwoLines, "\n"), StandardCharsets.UTF_8)) {
+            return inferColumnNames(inputStream, delimiter, matchDataRow);
+        }
     }
 
     static List<String> inferColumnNames(InputStream inputStream, Character delimiter) throws IOException {
-        List<String> columnNames;
+        return inferColumnNames(inputStream, delimiter, false);
+    }
+
+    private static List<String> inferColumnNames(InputStream inputStream, Character delimiter,
+                                                 boolean matchDataRow) throws IOException {
         try {
             LabeledCSVParser csvParser = new LabeledCSVParser(CSVTSVUtil.createCSVParser(inputStream));
             if (delimiter != null) {
                 csvParser.changeDelimiter(delimiter);
             }
-            columnNames = csvParser.getLabels().length > 1
-                    ? new ArrayList<>(Arrays.asList(csvParser.getLabels()))
-                    : Collections.emptyList();
+            String[] labels = csvParser.getLabels();
+            if (labels != null && labels.length > 1) {
+                if (matchDataRow) {
+                    String[] values = csvParser.getLine();
+                    if (values == null || values.length != labels.length) {
+                        return Collections.emptyList();
+                    }
+                }
+                return new ArrayList<>(Arrays.asList(labels));
+            }
         } catch (IOException ex) {
-            columnNames = Collections.emptyList();
+            return Collections.emptyList();
         }
-        return columnNames;
+        return Collections.emptyList();
     }
 }

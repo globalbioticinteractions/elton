@@ -14,25 +14,25 @@ public class TableSchemaFactory {
         tableSchema.setCitation(citation);
         tableSchema.setFirstTwoLines(firstTwoLines);
 
-        List<String> columnNames = inferColumnNames(firstTwoLines);
-        tableSchema.setColumnNames(columnNames);
-        if (!columnNames.isEmpty()) {
-            tableSchema.setDelimiter(",");
-            tableSchema.setColumnNames(columnNames);
-        } else {
-            columnNames = inferColumnNamesTSV(firstTwoLines);
-            if (!columnNames.isEmpty()) {
-                tableSchema.setColumnNames(columnNames);
-                tableSchema.setDelimiter("\t");
-            } else {
-                columnNames = inferColumnNames(firstTwoLines, ';');
-                tableSchema.setColumnNames(columnNames);
-                tableSchema.setDelimiter(";");
+        // Prefer a delimiter that explains the first record as well as the header.
+        // If the record is missing or inconclusive, preserve header-only inference.
+        for (boolean matchDataRow : new boolean[]{true, false}) {
+            String delimiter = ",";
+            List<String> columnNames = inferColumnNames(firstTwoLines, null, matchDataRow);
+            if (columnNames.isEmpty()) {
+                delimiter = "\t";
+                columnNames = inferColumnNamesTSV(firstTwoLines);
             }
-
+            if (columnNames.isEmpty()) {
+                delimiter = ";";
+                columnNames = inferColumnNames(firstTwoLines, ';', matchDataRow);
+            }
+            tableSchema.setDelimiter(delimiter);
+            tableSchema.setColumnNames(columnNames);
+            if (!columnNames.isEmpty()) {
+                break;
+            }
         }
-
-
         return tableSchema;
     }
 }
